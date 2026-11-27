@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel de Parametrização & Meta de Consórcios</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal de Confirmação Customizado -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirmar ação</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6">Tem certeza que deseja continuar?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Importação CSV / Colar Mensagens -->
+  <div id="import-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full p-6 border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Importar Conversas & Auto-Classificar</h3>
+            <p class="text-xs text-slate-500">Suba o CSV da extensão WA Chat Backup, planilha exportada ou cole mensagens</p>
+          </div>
+        </div>
+        <button onclick="toggleImportModal(false)" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Upload CSV -->
+      <div class="mb-5">
+        <label class="block text-sm font-semibold text-slate-700 mb-2">1. Enviar arquivo CSV ou TXT</label>
+        <label for="csv-file-input" class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-indigo-200 rounded-2xl bg-indigo-50/40 hover:bg-indigo-50/80 cursor-pointer transition">
+          <i data-lucide="upload-cloud" class="w-8 h-8 text-indigo-500 mb-2"></i>
+          <span class="text-sm font-medium text-indigo-700">Clique para selecionar o arquivo .CSV ou .TXT</span>
+          <span class="text-xs text-slate-500 mt-1">Compatível com WA Chat Backup e CSVs exportados deste painel (;)</span>
+          <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" onchange="handleFileUpload(event)" />
+        </label>
+      </div>
+
+      <div class="relative flex py-2 items-center mb-4">
+        <div class="flex-grow border-t border-slate-200"></div>
+        <span class="flex-shrink mx-4 text-xs font-semibold uppercase tracking-wider text-slate-400">ou cole o texto das mensagens</span>
+        <div class="flex-grow border-t border-slate-200"></div>
+      </div>
+
+      <!-- Paste Area -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-1.5">
+          <label for="raw-text-input" class="text-sm font-semibold text-slate-700">2. Colar mensagens (uma por linha: Nome | Telefone | Mensagem)</label>
+          <button type="button" onclick="fillSampleImportText()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">Preencher exemplo</button>
+        </div>
+        <textarea id="raw-text-input" rows="5" class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none" placeholder="Ex:&#10;Carlos Mendes | 31 99888-1122 | Oi, tenho interesse em carta de imóvel de 350 mil, quanto fica a parcela?&#10;Fernanda Lima | 31 99777-3344 | Não tenho interesse no momento, obrigado"></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+        <span class="text-xs text-slate-500 flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          Identifica automaticamente valor, bem, status e objeção.
+        </span>
+        <div class="flex gap-2">
+          <button onclick="toggleImportModal(false)" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Cancelar</button>
+          <button onclick="processRawTextImport()" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition flex items-center gap-2">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            Processar e Parametrizar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="target" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Controle de Disparos & Meta de Consórcios</h1>
+            <span id="days-left-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span id="days-left-text">34 dias até 31/12</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">Parametrização comercial de WhatsApp • Rumo aos R$ 2,3 Milhões até 31/12/2026</p>
+        </div>
+      </div>
+
+      <!-- Barra de Ações e Exportação -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="toggleImportModal(true)" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition flex items-center gap-1.5">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          Importar CSV / Mensagens
+        </button>
+
+        <button onclick="exportToExcel()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition flex items-center gap-1.5" title="Exporta toda a lista completa formatada para Excel">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          Exportar Excel (.xls)
+        </button>
+
+        <button onclick="exportToCSV()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 transition flex items-center gap-1.5" title="Exporta toda a lista em CSV">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          CSV
+        </button>
+
+        <button onclick="exportBackupJSON()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5" title="Salvar cópia de segurança em arquivo JSON">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          Salvar Backup
+        </button>
+
+        <label class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1.5 cursor-pointer" title="Carregar arquivo JSON de backup">
+          <i data-lucide="folder-open" class="w-4 h-4"></i>
+          Restaurar Backup
+          <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Seção 1: Painel da Meta R$ 2,3 Milhões -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">Acompanhamento de Meta Anual</span>
+          <div class="mt-2 flex flex-wrap items-baseline gap-3">
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900" id="kpi-closed-display">R$ 0,00</h2>
+            <span class="text-sm font-medium text-slate-500">vendidos de <strong class="text-slate-800" id="kpi-goal-display">R$ 2.300.000,00</strong></span>
+          </div>
+        </div>
+
+        <!-- Ajuste rápido de meta -->
+        <div class="flex flex-wrap items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div>
+            <label for="goal-input" class="block text-[11px] font-semibold uppercase text-slate-500">Meta Total (R$)</label>
+            <input id="goal-input" type="number" step="50000" value="2300000" onchange="updateGoal(this.value)" class="mt-0.5 w-36 px-2.5 py-1.5 text-sm font-bold text-slate-800 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+          <div>
+            <span class="block text-[11px] font-semibold uppercase text-slate-500">Ritmo Diário Necessário</span>
+            <span id="kpi-daily-pace" class="text-sm font-extrabold text-indigo-600">R$ 67.647,06 / dia</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Progresso Empilhada -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap justify-between gap-2 text-xs font-semibold">
+          <span class="text-emerald-700" id="progress-closed-pct">0,0% Fechado</span>
+          <span class="text-amber-600" id="progress-hot-pct">+ 0,0% em Negociação Quente</span>
+          <span class="text-slate-500" id="progress-remaining-text">Faltam R$ 2.300.000,00</span>
+        </div>
+        <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200/60">
+          <div id="bar-closed" class="h-full bg-emerald-500 rounded-l-full transition-all duration-500" style="width: 0%"></div>
+          <div id="bar-hot" class="h-full bg-amber-400 transition-all duration-500" style="width: 0%"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-500">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Crédito Fechado / Pago</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Pipeline Quente (Simulação/Proposta)</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span> Saldo a Conquistar</span>
+        </div>
+      </div>
+
+      <!-- Cards de KPIs por Status e Volume (6 cards) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-5 border-t border-slate-100">
+        <!-- Total de Leads -->
+        <div onclick="quickFilterStatus('ALL')" class="cursor-pointer p-3.5 rounded-xl bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 transition">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-semibold">Total Contatos</span>
+            <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <p id="stat-total-leads" class="text-xl font-extrabold text-slate-900">12</p>
+          <p id="stat-total-volume" class="text-[11px] font-medium text-slate-500 mt-0.5 truncate">Mapeado: R$ 400 mil</p>
+        </div>
+
+        <!-- Quentes -->
+        <div onclick="quickFilterStatus('Quente')" class="cursor-pointer p-3.5 rounded-xl bg-amber-50/70 hover:bg-amber-50 border border-amber-200/70 transition">
+          <div class="flex items-center justify-between text-amber-800 mb-1">
+            <span class="text-xs font-semibold">🔥 Quentes</span>
+            <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <p id="stat-hot-count" class="text-xl font-extrabold text-amber-900">0</p>
+          <p id="stat-hot-volume" class="text-[11px] font-medium text-amber-700 mt-0.5 truncate">R$ 0,00</p>
+        </div>
+
+        <!-- Mornos -->
+        <div onclick="quickFilterStatus('Morno')" class="cursor-pointer p-3.5 rounded-xl bg-indigo-50/70 hover:bg-indigo-50 border border-indigo-200/70 transition">
+          <div class="flex items-center justify-between text-indigo-800 mb-1">
+            <span class="text-xs font-semibold">🌤️ Mornos</span>
+            <i data-lucide="sun" class="w-4 h-4 text-indigo-500"></i>
+          </div>
+          <p id="stat-warm-count" class="text-xl font-extrabold text-indigo-950">6</p>
+          <p id="stat-warm-volume" class="text-[11px] font-medium text-indigo-700 mt-0.5 truncate">R$ 100.000,00</p>
+        </div>
+
+        <!-- Frios -->
+        <div onclick="quickFilterStatus('Frio')" class="cursor-pointer p-3.5 rounded-xl bg-sky-50/70 hover:bg-sky-50 border border-sky-200/70 transition">
+          <div class="flex items-center justify-between text-sky-800 mb-1">
+            <span class="text-xs font-semibold">❄️ Frios</span>
+            <i data-lucide="snowflake" class="w-4 h-4 text-sky-500"></i>
+          </div>
+          <p id="stat-cold-count" class="text-xl font-extrabold text-sky-950">2</p>
+          <p id="stat-cold-volume" class="text-[11px] font-medium text-sky-700 mt-0.5 truncate">R$ 300.000,00</p>
+        </div>
+
+        <!-- Sem Interesse (NOVO DESTAQUE) -->
+        <div onclick="quickFilterStatus('Sem Interesse')" class="cursor-pointer p-3.5 rounded-xl bg-rose-50/80 hover:bg-rose-100/60 border border-rose-200 transition">
+          <div class="flex items-center justify-between text-rose-800 mb-1">
+            <span class="text-xs font-bold">🚫 Sem Interesse</span>
+            <i data-lucide="user-x" class="w-4 h-4 text-rose-600"></i>
+          </div>
+          <p id="stat-nointerest-count" class="text-xl font-extrabold text-rose-900">4</p>
+          <p id="stat-nointerest-pct" class="text-[11px] font-semibold text-rose-700 mt-0.5">33,3% da base</p>
+        </div>
+
+        <!-- Falta para Meta -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
+          <div class="flex items-center justify-between text-emerald-800 mb-1">
+            <span class="text-xs font-semibold">Falta p/ Meta</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-600"></i>
+          </div>
+          <p id="stat-gap-volume" class="text-base sm:text-lg font-extrabold text-emerald-950 truncate">R$ 2.300.000</p>
+          <p id="stat-cards-needed" class="text-[11px] text-emerald-700 mt-0.5">~12 cartas de 200k</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Seção 2: Gráficos Analíticos (Funil, Bens e Objeções) -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Funil por Status -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="filter" class="w-4 h-4 text-indigo-600"></i>
+            Distribuição por Status
+          </h3>
+          <span class="text-xs text-slate-400">Qtd. / Volume</span>
+        </div>
+        <div id="chart-status" class="space-y-3"></div>
+      </div>
+
+      <!-- Volume por Tipo de Bem -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-600"></i>
+            Demanda por Tipo de Bem
+          </h3>
+          <span class="text-xs text-slate-400">Crédito R$</span>
+        </div>
+        <div id="chart-asset" class="space-y-3"></div>
+      </div>
+
+      <!-- Principais Objeções -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-600"></i>
+            Mapa de Objeções (Motivos)
+          </h3>
+          <span class="text-xs text-slate-400">Qtd. Leads</span>
+        </div>
+        <div id="chart-objections" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- Seção 3: Cadastro Rápido Manual -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+          + Novo Lead (Cadastro Rápido Pós-Atendimento)
+        </h3>
+        <span class="text-xs text-slate-400 hidden sm:inline">Salvo automaticamente no navegador</span>
+      </div>
+
+      <form id="quick-add-form" onsubmit="handleQuickAdd(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+        <input type="text" id="add-name" required placeholder="Nome do Cliente *" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+        <input type="text" id="add-phone" placeholder="WhatsApp (ex: 31999998888)" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+        <select id="add-asset" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+          <option value="Imóvel">Imóvel</option>
+          <option value="Automóvel">Automóvel</option>
+          <option value="Pesados">Pesados / Agro</option>
+          <option value="Serviços">Serviços</option>
+          <option value="Não Informado" selected>Bem: Não Inf.</option>
+        </select>
+        <input type="number" id="add-value" min="0" step="1000" placeholder="Valor Carta (R$)" class="px-3 py-2 text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" />
+        <select id="add-status" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+          <option value="Quente">🔥 Quente</option>
+          <option value="Morno" selected>🌤️ Morno</option>
+          <option value="Frio">❄️ Frio</option>
+          <option value="Sem Interesse">🚫 Sem Interesse</option>
+          <option value="Fechado">✅ Fechado</option>
+        </select>
+        <select id="add-objection" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+          <option value="Nenhuma / Interessado">Sem Objeção</option>
+          <option value="Prazo / Contemplação">Prazo / Contemplação</option>
+          <option value="Valor Parcela / Lance">Valor Parcela / Lance</option>
+          <option value="Taxa de Administração">Taxa de Administração</option>
+          <option value="Sem Orçamento Agora">Sem Orçamento Agora</option>
+        </select>
+        <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition flex items-center justify-center gap-1.5 shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Adicionar
+        </button>
+      </form>
+    </section>
+
+    <!-- Seção 4: Tabela Parametrizada de Leads -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Barra de Filtros -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-slate-50/60">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 sm:flex-initial">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="filter-search" type="text" oninput="renderAll()" placeholder="Buscar nome ou telefone..." class="pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 bg-white w-full sm:w-56 focus:ring-2 focus:ring-indigo-500 outline-none" />
+          </div>
+
+          <select id="filter-status" onchange="renderAll()" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none">
+            <option value="ALL">Todos os Status</option>
+            <option value="Fechado">✅ Fechado</option>
+            <option value="Quente">🔥 Quente</option>
+            <option value="Morno">🌤️ Morno</option>
+            <option value="Frio">❄️ Frio</option>
+            <option value="Sem Interesse">🚫 Sem Interesse</option>
+          </select>
+
+          <select id="filter-asset" onchange="renderAll()" class="px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none">
+            <option value="ALL">Todos os Bens</option>
+            <option value="Imóvel">Imóvel</option>
+            <option value="Automóvel">Automóvel</option>
+            <option value="Pesados">Pesados</option>
+            <option value="Serviços">Serviços</option>
+            <option value="Não Informado">Não Informado</option>
+          </select>
+
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer select-none hover:bg-slate-50">
+            <input id="hide-nointerest-toggle" type="checkbox" onchange="renderAll()" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>Ocultar Sem Interesse</span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 self-end xl:self-auto">
+          <span id="visible-count-badge" class="text-xs font-semibold text-slate-500 mr-1">Exibindo 12 de 12</span>
+          <button onclick="restoreBaseList()" class="px-3 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 transition">
+            Restaurar Lista Base (12)
+          </button>
+          <button onclick="clearAllData()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition">
+            Limpar Tudo
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabela Responsiva -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-4">Lead / Contato</th>
+              <th class="py-3.5 px-3">Status</th>
+              <th class="py-3.5 px-3">Tipo de Bem</th>
+              <th class="py-3.5 px-3">Valor da Carta (R$)</th>
+              <th class="py-3.5 px-3">Objeção Principal</th>
+              <th class="py-3.5 px-3">Próximo Passo</th>
+              <th class="py-3.5 px-4 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="leads-table-body" class="divide-y divide-slate-100 text-sm">
+            <!-- Linhas geradas via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden py-12 px-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="inbox" class="w-6 h-6"></i>
+        </div>
+        <h4 class="text-sm font-bold text-slate-800">Nenhum lead encontrado</h4>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Ajuste os filtros acima, importe novos contatos ou clique em "Restaurar Lista Base (12)".</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center text-xs text-slate-400 gap-2">
+    <span>Dados salvos localmente + Exportação Excel (.xls), CSV e Backup (.json).</span>
+    <span>Meta Final de Ano: R$ 2.300.000,00 em Créditos</span>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // ESTADO GLOBAL E LISTA BASE PRÉ-CARREGADA (12 CONTATOS DO USUÁRIO)
+    // =========================================================================
+    const STORAGE_KEY = 'consorcio_tracker_leads_v2_seeded';
+    const GOAL_STORAGE_KEY = 'consorcio_tracker_goal_v2';
+
+    let salesGoal = 2300000;
+    let leads = [];
+
+    const SEED_LEADS = [
+      {
+        id: 'seed-1',
+        name: 'ALEXANDRE GUIMARÃES',
+        phone: '31984191495',
+        status: 'Frio',
+        asset: 'Automóvel',
+        value: 100000,
+        objection: 'Valor Parcela / Lance',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-2',
+        name: 'WILIAM APARECIDO',
+        phone: '31983809511',
+        status: 'Morno',
+        asset: 'Automóvel',
+        value: 100000,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-3',
+        name: 'JOÃO BATISTA',
+        phone: '31993552471',
+        status: 'Morno',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-4',
+        name: 'EDNA - LUIZ HENRIQUE',
+        phone: '22988071691',
+        status: 'Morno',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Enviar Simulação',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-5',
+        name: 'ALESSANDRA OLIVEIRA',
+        phone: '31983289799',
+        status: 'Morno',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-6',
+        name: 'JEANE BORGES',
+        phone: '31999476671',
+        status: 'Morno',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-7',
+        name: 'LEANDRO AUGUSTO',
+        phone: '31986042580',
+        status: 'Sem Interesse',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Arquivar Contato',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-8',
+        name: 'DIOGENES MOREIRA',
+        phone: '31991049274',
+        status: 'Frio',
+        asset: 'Automóvel',
+        value: 200000,
+        objection: 'Valor Parcela / Lance',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-9',
+        name: 'LEANDRO 3E3',
+        phone: '31988651316',
+        status: 'Morno',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-10',
+        name: 'PAULO HENRIQUE REIS',
+        phone: '31998954894',
+        status: 'Sem Interesse',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Arquivar Contato',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-11',
+        name: 'FELIPE 3E3',
+        phone: '31989739054',
+        status: 'Sem Interesse',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Arquivar Contato',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      },
+      {
+        id: 'seed-12',
+        name: 'SERGIO LUCIANI',
+        phone: '31991620993',
+        status: 'Sem Interesse',
+        asset: 'Não Informado',
+        value: 0,
+        objection: 'Nenhuma / Interessado',
+        nextStep: 'Arquivar Contato',
+        note: 'Cadastrado manualmente no painel.',
+        date: '2026-11-27'
+      }
+    ];
+
+    // =========================================================================
+    // INICIALIZAÇÃO E PERSISTÊNCIA
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      updateDaysLeft();
+      renderAll();
+      lucide.createIcons();
+    });
+
+    function normalizeStatus(status) {
+      if (!status) return 'Morno';
+      const s = status.trim().toLowerCase();
+      if (s === 'descartado' || s === 'sem interesse' || s === 'sem_interesse') return 'Sem Interesse';
+      if (s === 'fechado') return 'Fechado';
+      if (s === 'quente') return 'Quente';
+      if (s === 'morno') return 'Morno';
+      if (s === 'frio') return 'Frio';
+      return 'Morno';
+    }
+
+    function loadFromStorage() {
+      try {
+        const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY);
+        if (savedGoal && !isNaN(Number(savedGoal))) {
+          salesGoal = Number(savedGoal);
+          document.getElementById('goal-input').value = salesGoal;
+        }
+
+        const savedLeadsRaw = localStorage.getItem(STORAGE_KEY);
+        if (savedLeadsRaw) {
+          const parsed = JSON.parse(savedLeadsRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // Normalizar status legado caso exista
+            leads = parsed.map(item => ({
+              ...item,
+              status: normalizeStatus(item.status),
+              value: Number(item.value) || 0
+            }));
+            return;
+          }
+        }
+
+        // Se vazio ou primeira abertura nesta chave, carrega os 12 SEED_LEADS imediatamente
+        leads = SEED_LEADS.map(item => ({ ...item }));
+        saveToStorage();
+      } catch (e) {
+        console.error('Erro ao carregar dados:', e);
+        leads = SEED_LEADS.map(item => ({ ...item }));
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
+        localStorage.setItem(GOAL_STORAGE_KEY, String(salesGoal));
+      } catch (e) {
+        console.error('Erro ao salvar dados:', e);
+      }
+    }
+
+    function updateDaysLeft() {
+      const now = new Date();
+      const endOfYear = new Date(now.getFullYear(), 11, 31, 23, 59, 59);
+      const diffTime = endOfYear - now;
+      const diffDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+      document.getElementById('days-left-text').textContent = `${diffDays} dias até 31/12`;
+      return diffDays;
+    }
+
+    // =========================================================================
+    // FORMATAÇÃO E HELPERS
+    // =========================================================================
+    function formatBRL(val) {
+      return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        minimumFractionDigits: 2
+      }).format(val || 0);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-rose-600' : type === 'info' ? 'bg-indigo-600' : 'bg-slate-900';
+      toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2 pointer-events-auto`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function customConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.getElementById('confirm-cancel').onclick = cleanup;
+      document.getElementById('confirm-ok').onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+    }
+
+    // =========================================================================
+    // MOTOR HEURÍSTICO DE CLASSIFICAÇÃO AUTOMÁTICA DE MENSAGENS
+    // =========================================================================
+    function classifyMessage(text) {
+      const lower = (text || '').toLowerCase();
+
+      let asset = 'Não Informado';
+      if (/(casa|apto|apartamento|im[oó]vel|terreno|constru[çc][aã]o|reforma|lote|ch[aá]cara|fazenda)/.test(lower)) {
+        asset = 'Imóvel';
+      } else if (/(caminh[aã]o|carreta|frota|trator|colheitadeira|pesado|agro|maquin[aá]rio|implemento)/.test(lower)) {
+        asset = 'Pesados';
+      } else if (/(carro|ve[ií]culo|moto|suv|picape|hilux|corolla|civic|autom[oó]vel|tcross|tracker)/.test(lower)) {
+        asset = 'Automóvel';
+      } else if (/(cirurgia|est[eé]tica|viagem|festa|energia solar|placa solar|servi[çc]o|curso)/.test(lower)) {
+        asset = 'Serviços';
+      }
+
+      let value = 0;
+      const millionMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:milh[aã]o|milh[oõ]es|mi\b)/);
+      const thousandMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:mil|k\b)/);
+      const currencyMatch = lower.match(/r\$\s*(\d{1,3}(?:\.\d{3})+|\d{5,7})/);
+
+      if (millionMatch) {
+        value = parseFloat(millionMatch[1].replace(',', '.')) * 1000000;
+      } else if (thousandMatch) {
+        value = parseFloat(thousandMatch[1].replace(',', '.')) * 1000;
+      } else if (currencyMatch) {
+        value = parseFloat(currencyMatch[1].replace(/\./g, ''));
+      }
+
+      let objection = 'Nenhuma / Interessado';
+      if (/(taxa|juros|caro|administra[çc][aã]o|percentual)/.test(lower)) {
+        objection = 'Taxa de Administração';
+      } else if (/(demora|prazo|contempla[çc][aã]o|r[aá]pido|urg[eê]ncia|sorteio|demorar)/.test(lower)) {
+        objection = 'Prazo / Contemplação';
+      } else if (/(parcela|lance|entrada|aperta|or[çc]amento apertado|valor alto)/.test(lower)) {
+        objection = 'Valor Parcela / Lance';
+      } else if (/(sem dinheiro|agora n[aã]o|ano que vem|desempregado|sem condi[çc][aã]o)/.test(lower)) {
+        objection = 'Sem Orçamento Agora';
+      }
+
+      let status = 'Morno';
+      let nextStep = 'Follow-up 48h';
+
+      if (/(fechado|pago|assinei|manda o contrato|quero fechar|boleto pago)/.test(lower)) {
+        status = 'Fechado';
+        nextStep = 'Contrato Assinado / Pago';
+      } else if (/(simula[çc][aã]o|proposta|quanto fica|tenho interesse|quero saber|lance|fgts|reuni[aã]o|me liga|tabela)/.test(lower)) {
+        status = 'Quente';
+        nextStep = 'Enviar Simulação';
+      } else if (/(n[aã]o tenho interesse|sem interesse|n[aã]o quero|remove|pare|bloquear|engano)/.test(lower)) {
+        status = 'Sem Interesse';
+        nextStep = 'Arquivar Contato';
+      } else if (/(agora n[aã]o|mais pra frente|ano que vem|vou pensar|depois)/.test(lower)) {
+        status = 'Frio';
+        nextStep = 'Nutrição / Retomar Jan';
+      }
+
+      return { status, asset, value, objection, nextStep };
+    }
+
+    // =========================================================================
+    // IMPORTAÇÃO DE CSV (COM SUPORTE A PONTO E VÍRGULA E MOEDA BR) E TEXTO
+    // =========================================================================
+    function toggleImportModal(show) {
+      const modal = document.getElementById('import-modal');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function fillSampleImportText() {
+      document.getElementById('raw-text-input').value =
+        "Eduardo Gomes | 31 99111-2233 | Oi! Vi a mensagem, tenho interesse em carta de imóvel de 400 mil, manda simulação?\n" +
+        "Patrícia Nogueira | 31 99222-3344 | Quero trocar de carro, carta de 95 mil, mas tenho urgência na contemplação\n" +
+        "Lucas Martins | 31 99333-4455 | Não tenho interesse no momento, obrigado";
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const content = e.target.result;
+        const importedCount = parseAndAddBulkContent(content, true);
+        event.target.value = '';
+        toggleImportModal(false);
+        if (importedCount > 0) {
+          showToast(`${importedCount} contato(s) importado(s) com sucesso!`);
+        } else {
+          showToast('Nenhum registro válido identificado no arquivo.', 'error');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function processRawTextImport() {
+      const raw = document.getElementById('raw-text-input').value.trim();
+      if (!raw) {
+        showToast('Cole pelo menos uma mensagem antes de processar.', 'error');
+        return;
+      }
+      const importedCount = parseAndAddBulkContent(raw, false);
+      document.getElementById('raw-text-input').value = '';
+      toggleImportModal(false);
+      showToast(`${importedCount} lead(s) classificado(s) e adicionado(s)!`);
+    }
+
+    function parseBrazilianNumber(str) {
+      if (!str) return 0;
+      const cleaned = String(str).replace(/[R$\s.]/g, '').replace(',', '.');
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function parseAndAddBulkContent(content, isCSV) {
+      const cleanContent = content.replace(/^\uFEFF/, '');
+      const lines = cleanContent.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return 0;
+
+      const firstLineCols = isCSV ? parseCSVLine(lines[0], lines[0].includes(';') ? ';' : ',') : [];
+      const isStructuredPanelCSV = isCSV && firstLineCols.length >= 6 &&
+        /nome/i.test(firstLineCols[0]) && /status/i.test(firstLineCols[2]);
+
+      let added = 0;
+      const today = new Date().toISOString().split('T')[0];
+
+      if (isStructuredPanelCSV) {
+        // Reimportação direta de CSV exportado do próprio painel
+        for (let i = 1; i < lines.length; i++) {
+          const sep = lines[i].includes(';') ? ';' : ',';
+          const cols = parseCSVLine(lines[i], sep);
+          if (cols.length < 3 || !cols[0]) continue;
+
+          leads.unshift({
+            id: 'lead-' + Date.now() + '-' + i,
+            name: cols[0].trim(),
+            phone: (cols[1] || 'Não informado').trim(),
+            status: normalizeStatus(cols[2]),
+            asset: (cols[3] || 'Não Informado').trim(),
+            value: parseBrazilianNumber(cols[4]),
+            objection: (cols[5] || 'Nenhuma / Interessado').trim(),
+            nextStep: (cols[6] || 'Follow-up 48h').trim(),
+            date: (cols[7] || today).trim(),
+            note: (cols[8] || '').trim()
+          });
+          added++;
+        }
+        saveToStorage();
+        renderAll();
+        return added;
+      }
+
+      // Importação de CSV da extensão WA Chat Backup ou texto colado
+      const groupedByContact = new Map();
+
+      lines.forEach((line, idx) => {
+        if (idx === 0 && isCSV && /(name|nome|contact|contato|message|mensagem|phone|telefone)/i.test(line)) {
+          return;
+        }
+
+        let name = '';
+        let phone = '';
+        let msg = '';
+
+        if (line.includes('|')) {
+          const parts = line.split('|').map(p => p.trim());
+          name = parts[0] || `Lead #${idx + 1}`;
+          phone = parts[1] || '';
+          msg = parts.slice(2).join(' ') || parts[1] || '';
+        } else if (isCSV) {
+          const sep = line.includes(';') ? ';' : ',';
+          const cols = parseCSVLine(line, sep);
+          if (cols.length >= 3) {
+            name = cols[0] || `Contato ${idx + 1}`;
+            phone = cols[1] && /[\d\(\)\-\+]{6,}/.test(cols[1]) ? cols[1] : '';
+            msg = cols.slice(phone ? 2 : 1).join(' ');
+          } else if (cols.length === 2) {
+            name = cols[0];
+            msg = cols[1];
+          } else {
+            name = `Lead Importado #${idx + 1}`;
+            msg = cols[0];
+          }
+        } else {
+          name = `Lead WhatsApp #${idx + 1}`;
+          msg = line;
+        }
+
+        const key = (phone || name).toLowerCase().trim();
+        if (!groupedByContact.has(key)) {
+          groupedByContact.set(key, { name: name.trim(), phone: phone.trim(), messages: [] });
+        }
+        groupedByContact.get(key).messages.push(msg.trim());
+      });
+
+      groupedByContact.forEach((item) => {
+        const fullConversation = item.messages.join(' | ');
+        const analysis = classifyMessage(fullConversation);
+
+        leads.unshift({
+          id: 'lead-' + Date.now() + '-' + Math.random().toString(36).substr(2, 5),
+          name: item.name || 'Sem Nome',
+          phone: item.phone || 'Não informado',
+          status: analysis.status,
+          asset: analysis.asset,
+          value: analysis.value,
+          objection: analysis.objection,
+          nextStep: analysis.nextStep,
+          note: fullConversation.slice(0, 180),
+          date: today
+        });
+        added++;
+      });
+
+      saveToStorage();
+      renderAll();
+      return added;
+    }
+
+    function parseCSVLine(text, sep) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"') {
+          inQuotes = !inQuotes;
+        } else if (char === sep && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += char;
+        }
+      }
+      result.push(current.trim());
+      return result.map(s => s.replace(/^"|"$/g, ''));
+    }
+
+    // =========================================================================
+    // AÇÕES DO USUÁRIO (CRUD, FILTROS & META)
+    // =========================================================================
+    function updateGoal(newVal) {
+      const parsed = parseFloat(newVal);
+      if (!isNaN(parsed) && parsed > 0) {
+        salesGoal = parsed;
+        saveToStorage();
+        renderAll();
+        showToast(`Meta atualizada para ${formatBRL(salesGoal)}`);
+      }
+    }
+
+    function quickFilterStatus(statusVal) {
+      const select = document.getElementById('filter-status');
+      const hideToggle = document.getElementById('hide-nointerest-toggle');
+      if (statusVal === 'Sem Interesse') {
+        hideToggle.checked = false;
+      }
+      select.value = statusVal;
+      renderAll();
+    }
+
+    function handleQuickAdd(e) {
+      e.preventDefault();
+      const name = document.getElementById('add-name').value.trim();
+      const phone = document.getElementById('add-phone').value.trim();
+      const asset = document.getElementById('add-asset').value;
+      const value = parseFloat(document.getElementById('add-value').value) || 0;
+      const status = document.getElementById('add-status').value;
+      const objection = document.getElementById('add-objection').value;
+
+      const nextStepMap = {
+        'Fechado': 'Contrato Assinado / Pago',
+        'Quente': 'Enviar Simulação',
+        'Morno': 'Follow-up 48h',
+        'Frio': 'Nutrição / Retomar Jan',
+        'Sem Interesse': 'Arquivar Contato'
+      };
+
+      leads.unshift({
+        id: 'lead-' + Date.now(),
+        name,
+        phone: phone || 'Não informado',
+        status,
+        asset,
+        value,
+        objection,
+        nextStep: nextStepMap[status] || 'Follow-up 48h',
+        note: 'Cadastrado manualmente no painel.',
+        date: new Date().toISOString().split('T')[0]
+      });
+
+      document.getElementById('quick-add-form').reset();
+      saveToStorage();
+      renderAll();
+      showToast(`Lead "${name}" adicionado!`);
+    }
+
+    function updateLeadField(id, field, newValue) {
+      const lead = leads.find(l => l.id === id);
+      if (!lead) return;
+
+      if (field === 'value') {
+        lead.value = Math.max(0, parseFloat(newValue) || 0);
+      } else {
+        lead[field] = newValue;
+      }
+
+      saveToStorage();
+      renderAll();
+    }
+
+    function deleteLead(id) {
+      leads = leads.filter(l => l.id !== id);
+      saveToStorage();
+      renderAll();
+      showToast('Contato removido da lista.', 'info');
+    }
+
+    function clearAllData() {
+      customConfirm(
+        'Limpar todos os leads?',
+        'Isso apagará todos os contatos cadastrados no painel.',
+        () => {
+          leads = [];
+          saveToStorage();
+          renderAll();
+          showToast('Painel zerado!', 'info');
+        }
+      );
+    }
+
+    function restoreBaseList() {
+      customConfirm(
+        'Restaurar Lista Base (12 contatos)?',
+        'Isso restaurará os seus 12 contatos originais importados da planilha.',
+        () => {
+          leads = SEED_LEADS.map(item => ({ ...item }));
+          saveToStorage();
+          renderAll();
+          showToast('Lista base com 12 contatos restaurada!');
+        }
+      );
+    }
+
+    // =========================================================================
+    // EXPORTAÇÃO COMPLETA (EXCEL .XLS, CSV E BACKUP .JSON)
+    // =========================================================================
+    function exportToExcel() {
+      if (leads.length === 0) {
+        showToast('Não há dados para exportar.', 'error');
+        return;
+      }
+
+      const closedVol = leads.filter(l => l.status === 'Fechado').reduce((s, l) => s + l.value, 0);
+      const hotVol = leads.filter(l => l.status === 'Quente').reduce((s, l) => s + l.value, 0);
+      const totalVol = leads.filter(l => l.status !== 'Sem Interesse').reduce((s, l) => s + l.value, 0);
+      const noInterestCount = leads.filter(l => l.status === 'Sem Interesse').length;
+
+      let tableHTML = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8"></head>
+        <body>
+          <table border="1" style="border-collapse: collapse; font-family: Arial, sans-serif;">
+            <tr>
+              <th colspan="9" style="background-color: #065f46; color: #ffffff; font-size: 14px; padding: 8px;">
+                PARAMETRIZAÇÃO DE CONSÓRCIOS — META ANUAL: ${formatBRL(salesGoal)}
+              </th>
+            </tr>
+            <tr>
+              <td colspan="2" style="background-color: #f1f5f9; font-weight: bold;">Total de Leads: ${leads.length}</td>
+              <td colspan="2" style="background-color: #f1f5f9; font-weight: bold;">Sem Interesse: ${noInterestCount}</td>
+              <td colspan="2" style="background-color: #f1f5f9; font-weight: bold;">Fechado: ${formatBRL(closedVol)}</td>
+              <td colspan="3" style="background-color: #f1f5f9; font-weight: bold;">Volume Mapeado Ativo: ${formatBRL(totalVol)} (Quente: ${formatBRL(hotVol)})</td>
+            </tr>
+            <tr><td colspan="9"></td></tr>
+            <tr style="background-color: #1e293b; color: #ffffff; font-weight: bold;">
+              <th>Nome</th>
+              <th>WhatsApp</th>
+              <th>Status</th>
+              <th>Tipo de Bem</th>
+              <th>Valor da Carta (R$)</th>
+              <th>Objeção Principal</th>
+              <th>Próximo Passo</th>
+              <th>Data</th>
+              <th>Observação</th>
+            </tr>
+      `;
+
+      leads.forEach(l => {
+        const formattedVal = (Number(l.value) || 0).toFixed(2).replace('.', ',');
+        tableHTML += `
+          <tr>
+            <td>${escapeHtml(l.name)}</td>
+            <td style="mso-number-format:'\\@';">${escapeHtml(l.phone)}</td>
+            <td>${escapeHtml(l.status)}</td>
+            <td>${escapeHtml(l.asset)}</td>
+            <td>${formattedVal}</td>
+            <td>${escapeHtml(l.objection)}</td>
+            <td>${escapeHtml(l.nextStep)}</td>
+            <td>${escapeHtml(l.date || '')}</td>
+            <td>${escapeHtml(l.note || '')}</td>
+          </tr>
+        `;
+      });
+
+      tableHTML += `</table></body></html>`;
+
+      const blob = new Blob(['\uFEFF' + tableHTML], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `parametrizacao_consorcios_${new Date().toISOString().slice(0, 10)}.xls`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Planilha Excel exportada com todos os ${leads.length} contatos!`);
+    }
+
+    function exportToCSV() {
+      if (leads.length === 0) {
+        showToast('Não há dados para exportar.', 'error');
+        return;
+      }
+
+      const headers = ['Nome', 'WhatsApp', 'Status', 'Tipo de Bem', 'Valor da Carta (R$)', 'Objeção Principal', 'Próximo Passo', 'Data', 'Observação'];
+      const rows = leads.map(l => [
+        `"${(l.name || '').replace(/"/g, '""')}"`,
+        `"${(l.phone || '').replace(/"/g, '""')}"`,
+        `"${l.status}"`,
+        `"${l.asset}"`,
+        (Number(l.value) || 0).toFixed(2).replace('.', ','),
+        `"${l.objection}"`,
+        `"${l.nextStep}"`,
+        `"${l.date || ''}"`,
+        `"${(l.note || '').replace(/"/g, '""')}"`
+      ]);
+
+      const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `parametrizacao_consorcios_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`CSV exportado com todos os ${leads.length} contatos!`);
+    }
+
+    function exportBackupJSON() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        salesGoal,
+        leads
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `backup_consorcios_${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON salvo no computador!');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.leads)) {
+            leads = parsed.leads.map(item => ({
+              ...item,
+              status: normalizeStatus(item.status),
+              value: Number(item.value) || 0
+            }));
+            if (parsed.salesGoal) {
+              salesGoal = Number(parsed.salesGoal);
+              document.getElementById('goal-input').value = salesGoal;
+            }
+            saveToStorage();
+            renderAll();
+            showToast(`Backup restaurado com ${leads.length} contatos!`);
+          } else {
+            showToast('Arquivo de backup inválido.', 'error');
+          }
+        } catch (err) {
+          showToast('Erro ao ler arquivo JSON.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO DE KPIS, GRÁFICOS E TABELA
+    // =========================================================================
+    function renderAll() {
+      renderKPIs();
+      renderCharts();
+      renderTable();
+      lucide.createIcons();
+    }
+
+    function renderKPIs() {
+      const daysLeft = updateDaysLeft();
+
+      const closedLeads = leads.filter(l => l.status === 'Fechado');
+      const hotLeads = leads.filter(l => l.status === 'Quente');
+      const warmLeads = leads.filter(l => l.status === 'Morno');
+      const coldLeads = leads.filter(l => l.status === 'Frio');
+      const noInterestLeads = leads.filter(l => l.status === 'Sem Interesse');
+      const activeLeads = leads.filter(l => l.status !== 'Sem Interesse');
+
+      const closedVol = closedLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+      const hotVol = hotLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+      const warmVol = warmLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+      const coldVol = coldLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+      const totalMappedVol = activeLeads.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+
+      const gap = Math.max(0, salesGoal - closedVol);
+      const dailyPace = gap / daysLeft;
+
+      const closedPct = salesGoal > 0 ? Math.min(100, (closedVol / salesGoal) * 100) : 0;
+      const hotPct = salesGoal > 0 ? Math.min(100 - closedPct, (hotVol / salesGoal) * 100) : 0;
+
+      document.getElementById('kpi-closed-display').textContent = formatBRL(closedVol);
+      document.getElementById('kpi-goal-display').textContent = formatBRL(salesGoal);
+      document.getElementById('kpi-daily-pace').textContent = `${formatBRL(dailyPace)} / dia`;
+
+      document.getElementById('bar-closed').style.width = `${closedPct}%`;
+      document.getElementById('bar-hot').style.width = `${hotPct}%`;
+      document.getElementById('progress-closed-pct').textContent = `${closedPct.toFixed(1).replace('.', ',')}% Fechado`;
+      document.getElementById('progress-hot-pct').textContent = `+ ${((hotVol / salesGoal) * 100).toFixed(1).replace('.', ',')}% em Pipeline Quente`;
+      document.getElementById('progress-remaining-text').textContent = gap > 0 ? `Faltam ${formatBRL(gap)}` : 'Meta Batida! 🎉';
+
+      // Cards de Status
+      document.getElementById('stat-total-leads').textContent = leads.length;
+      document.getElementById('stat-total-volume').textContent = `Mapeado: ${formatBRL(totalMappedVol)}`;
+
+      document.getElementById('stat-hot-count').textContent = hotLeads.length;
+      document.getElementById('stat-hot-volume').textContent = formatBRL(hotVol);
+
+      document.getElementById('stat-warm-count').textContent = warmLeads.length;
+      document.getElementById('stat-warm-volume').textContent = formatBRL(warmVol);
+
+      document.getElementById('stat-cold-count').textContent = coldLeads.length;
+      document.getElementById('stat-cold-volume').textContent = formatBRL(coldVol);
+
+      const noIntPct = leads.length > 0 ? ((noInterestLeads.length / leads.length) * 100).toFixed(1).replace('.', ',') : '0,0';
+      document.getElementById('stat-nointerest-count').textContent = noInterestLeads.length;
+      document.getElementById('stat-nointerest-pct').textContent = `${noIntPct}% da base`;
+
+      const cardsOf200k = Math.ceil(gap / 200000);
+      document.getElementById('stat-gap-volume').textContent = formatBRL(gap);
+      document.getElementById('stat-cards-needed').textContent = gap > 0 ? `~${cardsOf200k} carta(s) de 200k` : 'Objetivo alcançado!';
+    }
+
+    function renderCharts() {
+      // 1. Distribuição por Status
+      const statuses = [
+        { key: 'Fechado', label: '✅ Fechado', color: 'bg-emerald-500' },
+        { key: 'Quente', label: '🔥 Quente', color: 'bg-amber-500' },
+        { key: 'Morno', label: '🌤️ Morno', color: 'bg-indigo-500' },
+        { key: 'Frio', label: '❄️ Frio', color: 'bg-sky-400' },
+        { key: 'Sem Interesse', label: '🚫 Sem Interesse', color: 'bg-rose-500' }
+      ];
+
+      const maxStatusCount = Math.max(1, ...statuses.map(s =>
+        leads.filter(l => l.status === s.key).length
+      ));
+
+      document.getElementById('chart-status').innerHTML = statuses.map(s => {
+        const items = leads.filter(l => l.status === s.key);
+        const vol = items.reduce((acc, l) => acc + l.value, 0);
+        const pct = Math.round((items.length / maxStatusCount) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${s.label} <span class="text-slate-900 font-bold">(${items.length})</span></span>
+              <span class="font-medium text-slate-500">${formatBRL(vol)}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${s.color} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Demanda por Tipo de Bem
+      const assets = [
+        { key: 'Imóvel', color: 'bg-emerald-600' },
+        { key: 'Pesados', color: 'bg-teal-500' },
+        { key: 'Automóvel', color: 'bg-indigo-500' },
+        { key: 'Serviços', color: 'bg-purple-500' },
+        { key: 'Não Informado', color: 'bg-slate-400' }
+      ];
+
+      const validLeads = leads.filter(l => l.status !== 'Sem Interesse');
+      const maxAssetCount = Math.max(1, ...assets.map(a =>
+        validLeads.filter(l => l.asset === a.key).length
+      ));
+
+      document.getElementById('chart-asset').innerHTML = assets.map(a => {
+        const items = validLeads.filter(l => l.asset === a.key);
+        const vol = items.reduce((acc, l) => acc + l.value, 0);
+        const pct = Math.round((items.length / maxAssetCount) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700">${a.key} <span class="text-slate-400 font-normal">(${items.length})</span></span>
+              <span class="font-bold text-slate-800">${formatBRL(vol)}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${a.color} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 3. Mapa de Objeções
+      const objections = [
+        { key: 'Prazo / Contemplação', color: 'bg-amber-500' },
+        { key: 'Valor Parcela / Lance', color: 'bg-rose-500' },
+        { key: 'Taxa de Administração', color: 'bg-orange-500' },
+        { key: 'Sem Orçamento Agora', color: 'bg-slate-400' },
+        { key: 'Nenhuma / Interessado', color: 'bg-emerald-500' }
+      ];
+
+      const maxObjCount = Math.max(1, ...objections.map(o =>
+        leads.filter(l => l.objection === o.key).length
+      ));
+
+      document.getElementById('chart-objections').innerHTML = objections.map(o => {
+        const count = leads.filter(l => l.objection === o.key).length;
+        const pct = Math.round((count / maxObjCount) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-semibold text-slate-700 truncate pr-2">${o.key}</span>
+              <span class="font-bold text-slate-800">${count} lead(s)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${o.color} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTable() {
+      const search = document.getElementById('filter-search').value.toLowerCase().trim();
+      const statusFilter = document.getElementById('filter-status').value;
+      const assetFilter = document.getElementById('filter-asset').value;
+      const hideNoInterest = document.getElementById('hide-nointerest-toggle').checked;
+
+      const filtered = leads.filter(l => {
+        const matchSearch = !search ||
+          (l.name || '').toLowerCase().includes(search) ||
+          (l.phone || '').toLowerCase().includes(search) ||
+          (l.note || '').toLowerCase().includes(search);
+        const matchStatus = statusFilter === 'ALL' || l.status === statusFilter;
+        const matchAsset = assetFilter === 'ALL' || l.asset === assetFilter;
+        const matchHide = !hideNoInterest || l.status !== 'Sem Interesse';
+        return matchSearch && matchStatus && matchAsset && matchHide;
+      });
+
+      document.getElementById('visible-count-badge').textContent = `Exibindo ${filtered.length} de ${leads.length}`;
+
+      const tbody = document.getElementById('leads-table-body');
+      const emptyState = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      const statusBadgeColors = {
+        'Fechado': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Quente': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Morno': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        'Frio': 'bg-sky-100 text-sky-800 border-sky-200',
+        'Sem Interesse': 'bg-rose-100 text-rose-800 border-rose-200'
+      };
+
+      tbody.innerHTML = filtered.map(lead => {
+        const badgeClass = statusBadgeColors[lead.status] || 'bg-slate-100 text-slate-700';
+        const rowDim = lead.status === 'Sem Interesse' ? 'bg-rose-50/20' : '';
+        return `
+          <tr class="hover:bg-slate-50/90 transition ${rowDim}">
+            <td class="py-3 px-4 max-w-xs">
+              <div class="font-bold text-slate-900 text-sm">${escapeHtml(lead.name)}</div>
+              <div class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                <span>${escapeHtml(lead.phone)}</span>
+                ${lead.date ? `<span>• ${lead.date.split('-').reverse().join('/')}</span>` : ''}
+              </div>
+              ${lead.note ? `<p class="text-[11px] text-slate-400 truncate mt-1" title="${escapeHtml(lead.note)}">${escapeHtml(lead.note)}</p>` : ''}
+            </td>
+
+            <td class="py-3 px-3">
+              <select onchange="updateLeadField('${lead.id}', 'status', this.value)" class="text-xs font-bold px-2.5 py-1.5 rounded-lg border ${badgeClass} outline-none cursor-pointer">
+                <option value="Fechado" ${lead.status === 'Fechado' ? 'selected' : ''}>✅ Fechado</option>
+                <option value="Quente" ${lead.status === 'Quente' ? 'selected' : ''}>🔥 Quente</option>
+                <option value="Morno" ${lead.status === 'Morno' ? 'selected' : ''}>🌤️ Morno</option>
+                <option value="Frio" ${lead.status === 'Frio' ? 'selected' : ''}>❄️ Frio</option>
+                <option value="Sem Interesse" ${lead.status === 'Sem Interesse' ? 'selected' : ''}>🚫 Sem Interesse</option>
+              </select>
+            </td>
+
+            <td class="py-3 px-3">
+              <select onchange="updateLeadField('${lead.id}', 'asset', this.value)" class="text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500">
+                <option value="Imóvel" ${lead.asset === 'Imóvel' ? 'selected' : ''}>Imóvel</option>
+                <option value="Automóvel" ${lead.asset === 'Automóvel' ? 'selected' : ''}>Automóvel</option>
+                <option value="Pesados" ${lead.asset === 'Pesados' ? 'selected' : ''}>Pesados</option>
+                <option value="Serviços" ${lead.asset === 'Serviços' ? 'selected' : ''}>Serviços</option>
+                <option value="Não Informado" ${lead.asset === 'Não Informado' ? 'selected' : ''}>Não Informado</option>
+              </select>
+            </td>
+
+            <td class="py-3 px-3">
+              <div class="relative flex items-center">
+                <span class="text-xs font-semibold text-slate-400 mr-1">R$</span>
+                <input type="number" step="5000" min="0" value="${lead.value}" onchange="updateLeadField('${lead.id}', 'value', this.value)" class="w-28 text-xs font-bold text-slate-900 bg-white border border-slate-200 rounded-lg px-2 py-1.5 focus:border-emerald-500 outline-none" />
+              </div>
+            </td>
+
+            <td class="py-3 px-3">
+              <select onchange="updateLeadField('${lead.id}', 'objection', this.value)" class="text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500 max-w-[175px]">
+                <option value="Nenhuma / Interessado" ${lead.objection === 'Nenhuma / Interessado' ? 'selected' : ''}>Sem Objeção</option>
+                <option value="Prazo / Contemplação" ${lead.objection === 'Prazo / Contemplação' ? 'selected' : ''}>Prazo / Contemplação</option>
+                <option value="Valor Parcela / Lance" ${lead.objection === 'Valor Parcela / Lance' ? 'selected' : ''}>Valor Parcela / Lance</option>
+                <option value="Taxa de Administração" ${lead.objection === 'Taxa de Administração' ? 'selected' : ''}>Taxa de Administração</option>
+                <option value="Sem Orçamento Agora" ${lead.objection === 'Sem Orçamento Agora' ? 'selected' : ''}>Sem Orçamento Agora</option>
+              </select>
+            </td>
+
+            <td class="py-3 px-3">
+              <select onchange="updateLeadField('${lead.id}', 'nextStep', this.value)" class="text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-indigo-500 max-w-[175px]">
+                <option value="Enviar Simulação" ${lead.nextStep === 'Enviar Simulação' ? 'selected' : ''}>Enviar Simulação</option>
+                <option value="Agendar Reunião" ${lead.nextStep === 'Agendar Reunião' ? 'selected' : ''}>Agendar Reunião</option>
+                <option value="Follow-up 48h" ${lead.nextStep === 'Follow-up 48h' ? 'selected' : ''}>Follow-up 48h</option>
+                <option value="Contrato Assinado / Pago" ${lead.nextStep === 'Contrato Assinado / Pago' ? 'selected' : ''}>Contrato Assinado / Pago</option>
+                <option value="Nutrição / Retomar Jan" ${lead.nextStep === 'Nutrição / Retomar Jan' ? 'selected' : ''}>Nutrição / Retomar Jan</option>
+                <option value="Arquivar Contato" ${lead.nextStep === 'Arquivar Contato' ? 'selected' : ''}>Arquivar Contato</option>
+              </select>
+            </td>
+
+            <td class="py-3 px-4 text-right">
+              <button onclick="deleteLead('${lead.id}')" title="Excluir contato" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
